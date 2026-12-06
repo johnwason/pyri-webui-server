@@ -20,6 +20,7 @@ class PyriWebUIServer:
         self._app = Sanic("pyri_webui")
         self._loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._loop)
+        self._stop_event = asyncio.Event()
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._socket.bind((host,port))
 
@@ -94,11 +95,17 @@ class PyriWebUIServer:
     async def _run_server(self):
         server = await self._app.create_server(self._host, self._port, return_asyncio_server=True, sock=self._socket)
         await server.startup()
-        await server.serve_forever()
+        await server.before_start()
+        await server.after_start()
+        await server.start_serving()
+        await self._stop_event.wait()
+        await server.before_stop()
+        server.close()
+        await server.wait_closed()
+        await server.after_stop()
 
     def run(self):
         self._loop.run_until_complete(self._run_server())
-        self._loop.run_forever()
 
     def stop(self):
-        self._loop.call_soon_threadsafe(lambda: self._app.stop())
+        self._loop.call_soon_threadsafe(lambda: self._stop_event.set())

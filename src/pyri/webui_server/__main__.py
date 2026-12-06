@@ -1,6 +1,6 @@
 from .webui_server import PyriWebUIServer
 import argparse
-import pyri.util.wait_exit as wait_exit
+import drekar_launch_process
 import os
 import importlib.metadata
 
@@ -24,7 +24,7 @@ def main():
         static_data_dir = os.environ["PYRI_WEBUI_STATIC_DATA_DIR"]
 
     server = PyriWebUIServer(args.device_manager_url,args.http_host,args.http_port,static_data_dir)
-    wait_exit.wait_exit_callback(lambda: server.stop())
+    drekar_launch_process.wait_exit_callback(lambda: server.stop())
     server.run()
 
 if __name__ == "__main__":
