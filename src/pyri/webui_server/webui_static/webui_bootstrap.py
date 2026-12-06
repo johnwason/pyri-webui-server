@@ -3,6 +3,8 @@ import json
 import asyncio
 import traceback
 
+import js
+
 
 async def bootstrap(config):
     try:
@@ -13,8 +15,9 @@ async def bootstrap(config):
 
         pyri_webui = PyriWebUIBrowser(loop, config)
         loop.create_task(pyri_webui.run())
-    except:
-        traceback.print_exc()
+    except Exception:
+        # Show the error over the loading screen (pyriShowLoadError is in webui_bootstrap.js)
+        js.pyriShowLoadError("Starting the WebUI failed", traceback.format_exc())
 
 
 loop = asyncio.get_event_loop()
