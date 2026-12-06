@@ -15,8 +15,6 @@ def main():
     parser.add_argument('-V', '--version', action='version', version=f'%(prog)s {version1}')
     args, _ = parser.parse_known_args()
 
-    args, _ = parser.parse_known_args()
-
     static_data_dir = None
     if args.static_data_dir is not None:
         static_data_dir = args.static_data_dir

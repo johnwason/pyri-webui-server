@@ -15,6 +15,12 @@ import socket
 
 class PyriWebUIServer:
     def __init__(self, device_manager_url: str, host : str='0.0.0.0', port: int =8000, static_data_dir: Path=None):
+        static_dir = get_static_data_dir(static_data_dir)
+        manifest = read_install_manifest(static_dir)
+        if manifest is None or "wheels" not in manifest:
+            raise Exception(f"The WebUI static data directory {static_dir} is not set up. Run pyri-webui-install.")
+
+        self._manifest = manifest
         self._host = host
         self._port = port
         self._app = Sanic("pyri_webui")
@@ -36,12 +42,6 @@ class PyriWebUIServer:
         mimetypes.add_type('text/javascript', '.mjs')
 
         
-        static_dir = get_static_data_dir(static_data_dir)
-        manifest = read_install_manifest(static_dir)
-        if manifest is None or "wheels" not in manifest:
-            raise Exception(f"The WebUI static data directory {static_dir} is not set up. Run pyri-webui-install.")
-        self._manifest = manifest
-
         blockly_block_handler = PryiWebUIBlocklyBlocksRouteHandler()
         self._app.add_route(blockly_block_handler.handler, "/blockly_blocks/<path:path>", name="blockly_blocks")
         self._blockly_block_names = blockly_block_handler.get_block_names()
@@ -103,6 +103,11 @@ class PyriWebUIServer:
         server.close()
         await server.wait_closed()
         await server.after_stop()
+
+    @property
+    def port(self):
+        """The port the server listens on (the port chosen by the OS if 0 was given)"""
+        return self._socket.getsockname()[1]
 
     def run(self):
         self._loop.run_until_complete(self._run_server())
