@@ -1,4 +1,4 @@
-import importlib_resources
+import importlib.resources
 import sanic.response as res
 import mimetypes
 import re
@@ -20,7 +20,7 @@ class PyriWebUIResourceRouteHandler:
             path = "index.html"
         
         try:
-            path2 = importlib_resources.files(self._package) / 'webui_static' / path
+            path2 = importlib.resources.files(self._package) / 'webui_static' / path
             ret = path2.read_bytes()
         except FileNotFoundError:
             raise NotFound(path)
