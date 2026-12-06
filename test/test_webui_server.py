@@ -126,3 +126,27 @@ def test_version():
     out = subprocess.run([sys.executable, "-m", "pyri.webui_server", "--version"], capture_output=True, text=True,
                          check=True).stdout
     assert "0.4.0" in out
+
+
+def test_check_install_current(tmp_path, caplog):
+    from pyri.webui_resources.plugins import declarations_summary, find_declarations
+    from pyri.webui_server.webui_server import check_install_current
+    current = {"plugins": declarations_summary(find_declarations())}
+    assert "pyri-webui-server" in current["plugins"]
+    with caplog.at_level("WARNING"):
+        assert check_install_current(current, tmp_path) == []
+    assert caplog.records == []
+    stale = {"plugins": dict(current["plugins"], **{"pyri-removed": {"version": "1.0", "resources": {}}})}
+    with caplog.at_level("WARNING"):
+        assert check_install_current(stale, tmp_path) == ["pyri-removed 1.0 was removed"]
+    assert "Run pyri-webui-install again" in caplog.text and "pyri-removed 1.0 was removed" in caplog.text
+
+
+def test_webui_resources_declared():
+    """pyri-webui-server declares Pyodide and the WebUI's JavaScript packages"""
+    from pyri.webui_resources.plugins import find_declarations, merge_declarations
+    server = [d for d in find_declarations() if d["package"] == "pyri-webui-server"]
+    merged = merge_declarations(server)
+    assert merged["pyodide"]["name"] == "pyodide"
+    assert {"vue", "bootstrap", "golden-layout", "monaco-editor"} <= {p["name"] for p in merged["npm"]}
+    assert merged["browser_packages"]["pyri-webui-browser"]["requirement"] == "pyri-webui-browser==0.4.0"

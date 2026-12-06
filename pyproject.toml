@@ -38,6 +38,9 @@ pyri-webui-server = "pyri.webui_server.__main__:main"
 [project.entry-points."pyri.plugins.service_node_launch"]
 pyri-webui-server-launch = "pyri.webui_server.service_node_launch:get_service_node_launch_factory"
 
+[project.entry-points."pyri.webui_resources"]
+pyri-webui-server = "pyri.webui_server"
+
 [build-system]
 build-backend = 'setuptools.build_meta'
 requires = [

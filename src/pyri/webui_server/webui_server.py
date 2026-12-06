@@ -5,12 +5,29 @@ from .blockly_router import PryiWebUIBlocklyBlocksRouteHandler
 from .sandbox_functions_router import PryiWebUISandboxFunctionsRouteHandler
 from pyri.plugins.webui_server import get_webui_server_plugin_factories
 from pyri.webui_resources import get_static_data_dir, read_install_manifest
+from pyri.webui_resources.plugins import changed_declarations
 from pathlib import Path
 import urllib.parse
 import asyncio
 import sys
 import mimetypes
 import socket
+import logging
+
+_logger = logging.getLogger(__name__)
+
+
+def check_install_current(manifest, static_dir):
+    """Warn if the installed packages declare different browser resources than pyri-webui-install installed, for
+    example a plugin installed or upgraded after it ran. Returns the differences."""
+    try:
+        changes = changed_declarations(manifest)
+    except Exception as e:
+        changes = [f"Could not read the browser resources the installed packages declare: {e}"]
+    if changes:
+        _logger.warning("The WebUI static data directory %s does not match the installed packages. Run "
+                        "pyri-webui-install again, or the WebUI may not work:\n  %s", static_dir, "\n  ".join(changes))
+    return changes
 
 
 class PyriWebUIServer:
@@ -19,6 +36,7 @@ class PyriWebUIServer:
         manifest = read_install_manifest(static_dir)
         if manifest is None or "wheels" not in manifest:
             raise Exception(f"The WebUI static data directory {static_dir} is not set up. Run pyri-webui-install.")
+        check_install_current(manifest, static_dir)
 
         self._manifest = manifest
         self._host = host
