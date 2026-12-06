@@ -4,7 +4,7 @@ from .webui_resource_router import PyriWebUIResourceRouteHandler
 from .blockly_router import PryiWebUIBlocklyBlocksRouteHandler
 from .sandbox_functions_router import PryiWebUISandboxFunctionsRouteHandler
 from pyri.plugins.webui_server import get_webui_server_plugin_factories
-import appdirs
+import platformdirs
 from pathlib import Path
 import urllib.parse
 import asyncio
@@ -32,7 +32,7 @@ class PyriWebUIServer:
 
         
         if static_data_dir is None:
-            static_data_dir = Path(appdirs.user_data_dir(appname="pyri-webui-server", appauthor="pyri-project", roaming=False))
+            static_data_dir = Path(platformdirs.user_data_dir(appname="pyri-webui-server", appauthor="pyri-project", roaming=False))
         else:
             if not isinstance(static_data_dir,Path):
                 static_data_dir = Path(static_data_dir)

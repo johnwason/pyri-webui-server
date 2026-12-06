@@ -20,7 +20,7 @@ dependencies = [
     'pyri-common',
     'pyri-webui-resources',
     'sanic',
-    'appdirs'  
+    'platformdirs'  
 ]
 
 [project.optional-dependencies]
