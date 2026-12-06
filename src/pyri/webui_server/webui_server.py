@@ -4,7 +4,7 @@ from .webui_resource_router import PyriWebUIResourceRouteHandler
 from .blockly_router import PryiWebUIBlocklyBlocksRouteHandler
 from .sandbox_functions_router import PryiWebUISandboxFunctionsRouteHandler
 from pyri.plugins.webui_server import get_webui_server_plugin_factories
-import platformdirs
+from pyri.webui_resources import get_static_data_dir, read_install_manifest
 from pathlib import Path
 import urllib.parse
 import asyncio
@@ -18,7 +18,8 @@ class PyriWebUIServer:
         self._host = host
         self._port = port
         self._app = Sanic("pyri_webui")
-        self._loop = asyncio.get_event_loop()
+        self._loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self._loop)
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._socket.bind((host,port))
 
@@ -29,23 +30,17 @@ class PyriWebUIServer:
             _mimetype_db.add_type('text/jsx','.jsx',True)
             assert mimetypes.guess_type('test.js')[0] == 'text/javascript'
             assert mimetypes.guess_type('test.jsx')[0] == 'text/jsx'
+        # Pyodide's files
+        mimetypes.add_type('application/wasm', '.wasm')
+        mimetypes.add_type('text/javascript', '.mjs')
 
         
-        if static_data_dir is None:
-            static_data_dir = Path(platformdirs.user_data_dir(appname="pyri-webui-server", appauthor="pyri-project", roaming=False))
-        else:
-            if not isinstance(static_data_dir,Path):
-                static_data_dir = Path(static_data_dir)
+        static_dir = get_static_data_dir(static_data_dir)
+        manifest = read_install_manifest(static_dir)
+        if manifest is None or "wheels" not in manifest:
+            raise Exception(f"The WebUI static data directory {static_dir} is not set up. Run pyri-webui-install.")
+        self._manifest = manifest
 
-        wheels_dir = static_data_dir.joinpath("wheels")
-        deps_dir = static_data_dir.joinpath("deps").joinpath("node_modules")
-        pyodide_dir = static_data_dir.joinpath("robotraconteur_pyodide")
-
-
-        wheels_dir.mkdir(exist_ok=True,parents=True)
-
-        self._wheels_dir = wheels_dir
-        
         blockly_block_handler = PryiWebUIBlocklyBlocksRouteHandler()
         self._app.add_route(blockly_block_handler.handler, "/blockly_blocks/<path:path>", name="blockly_blocks")
         self._blockly_block_names = blockly_block_handler.get_block_names()
@@ -65,13 +60,10 @@ class PyriWebUIServer:
             self._route_plugin_names.append(r_name)
 
 
-        self._app.static('/wheels',str(wheels_dir),name='wheels')
-        # self._app.static('/deps',str(deps_dir),name='deps')
-        # self._app.static('/robotraconteur_pyodide',str(pyodide_dir),name='robotraconteur_pyodide')
-        deps_handler = PyriWebUIResourceRouteHandler("pyri.webui_resources.deps")
-        self._app.add_route(deps_handler.handler, '/deps/<path:path>', name="deps")
-        pyodide_handler = PyriWebUIResourceRouteHandler("pyri.webui_resources.pyodide")
-        self._app.add_route(pyodide_handler.handler,"/robotraconteur_pyodide/<path:path>", name="robotraconteur_pyodide")
+        # Pyodide, the JavaScript packages and the browser wheels, installed by pyri-webui-install
+        self._app.static('/pyodide', str(static_dir / "pyodide"), name='pyodide')
+        self._app.static('/deps', str(static_dir / "deps"), name='deps')
+        self._app.static('/wheels', str(static_dir / "wheels"), name='wheels')
 
         self._app.add_route(self.config_req_handler,"/config", name="config")
         main_handler = PyriWebUIResourceRouteHandler(__package__)
@@ -84,14 +76,13 @@ class PyriWebUIServer:
 
     def config_req_handler(self,request):
 
-        wheel_filenames = [str(w.stem) for w in self._wheels_dir.glob('*.whl')]
-
         dev_url = self._device_manager_url
         if dev_url.startswith('rr+tcp://localhost'):
             dev_url = dev_url.replace('localhost',urllib.parse.urlsplit("//" + request.host).hostname,1)
         ret = {
             'device_manager_url': dev_url,
-            'wheels': wheel_filenames,
+            'pyodide_version': self._manifest.get('pyodide_version'),
+            'wheels': self._manifest['wheels'],
             'blockly_block_names': self._blockly_block_names,
             'sandbox_function_names': self._sandbox_function_names,
             'plugin_names': self._route_plugin_names

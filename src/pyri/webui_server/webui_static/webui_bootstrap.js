@@ -1,10 +1,15 @@
-
-async function webui_bootstrap(){
-    let pyodide = await loadPyodide();
-    await pyodide.loadPackage(["numpy","micropip","Jinja2","RobotRaconteur","pyyaml"]);
+// Start the WebUI: load Pyodide and the browser wheels (both installed by pyri-webui-install and served by
+// pyri-webui-server), then run webui_bootstrap.py
+async function webui_bootstrap() {
+    const config_response = await fetch("/config", {cache: "no-store"});
+    const config = await config_response.json();
+    let pyodide = await loadPyodide({indexURL: "/pyodide/"});
+    // The wheels include all the dependencies, so Pyodide does not need its package index
+    await pyodide.loadPackage(config.wheels.map(w => "/wheels/" + encodeURIComponent(w)));
     const response = await fetch("webui_bootstrap.py", {cache: "no-store"});
     const webui_bootstrap_py = await response.text();
-    pyodide.runPython(webui_bootstrap_py)
+    pyodide.globals.set("webui_config_json", JSON.stringify(config));
+    await pyodide.runPythonAsync(webui_bootstrap_py);
 }
 
 webui_bootstrap();

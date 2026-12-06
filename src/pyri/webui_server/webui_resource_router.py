@@ -25,9 +25,5 @@ class PyriWebUIResourceRouteHandler:
         except FileNotFoundError:
             raise NotFound(path)
 
-        print(f"Got request! {path}")
         mimetype,_=mimetypes.guess_type(path)
-        #if path.endswith(".js"):
-        #    mimetype = "text/javascript"
-        print(mimetype)
         return res.raw(ret,content_type=mimetype)
